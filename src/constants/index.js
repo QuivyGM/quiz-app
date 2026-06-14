@@ -1,4 +1,5 @@
 export { default as CATEGORIES } from './categories';
+export { CUSTOM_CATEGORIES, OPEN_TRIVIA_CATEGORIES } from './categories';
 export { default as COUNTDOWN_TIME } from './countdownTime';
 export { default as DIFFICULTY } from './difficulty';
 export { default as NUM_OF_QUESTIONS } from './numOfQuestions';

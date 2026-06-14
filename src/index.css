@@ -1,1 +1,5 @@
 @import url(../node_modules/semantic-ui-css/semantic.min.css);
+
+html {
+  scrollbar-gutter: stable both-edges;
+}

@@ -1,4 +1,19 @@
-const CATEGORIES = [
+import CUSTOM_QUIZZES from '../data/customQuizzes';
+
+export const CUSTOM_CATEGORIES = [
+  {
+    key: 'customAny',
+    text: 'Any Custom Quiz',
+    value: 'customAny',
+  },
+  ...Object.entries(CUSTOM_QUIZZES).map(([key, quiz]) => ({
+    key,
+    text: quiz.title,
+    value: key,
+  })),
+];
+
+export const OPEN_TRIVIA_CATEGORIES = [
   {
     key: '0',
     text: 'Any Category',
@@ -125,5 +140,7 @@ const CATEGORIES = [
     value: 32,
   },
 ];
+
+const CATEGORIES = [...CUSTOM_CATEGORIES, ...OPEN_TRIVIA_CATEGORIES];
 
 export default CATEGORIES;

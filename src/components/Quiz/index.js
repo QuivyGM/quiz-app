@@ -42,6 +42,7 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
       question: he.decode(data[questionIndex].question),
       user_answer: userSlectedAns,
       correct_answer: he.decode(data[questionIndex].correct_answer),
+      options: data[questionIndex].options.map(option => he.decode(option)),
       point,
     });
 
