@@ -10,11 +10,33 @@ import {
   Message,
   Menu,
   Header,
+  Table,
 } from 'semantic-ui-react';
 import he from 'he';
 
 import Countdown from '../Countdown';
 import { getLetter } from '../../utils';
+
+const PromptTable = ({ table }) => (
+  <Table celled compact textAlign="center" unstackable>
+    <Table.Header>
+      <Table.Row>
+        {table.headers.map(header => (
+          <Table.HeaderCell key={header}>{he.decode(header)}</Table.HeaderCell>
+        ))}
+      </Table.Row>
+    </Table.Header>
+    <Table.Body>
+      {table.rows.map(row => (
+        <Table.Row key={row.join('|')}>
+          {row.map(cell => (
+            <Table.Cell key={cell}>{he.decode(cell)}</Table.Cell>
+          ))}
+        </Table.Row>
+      ))}
+    </Table.Body>
+  </Table>
+);
 
 const Quiz = ({ data, countdownTime, endQuiz }) => {
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -95,6 +117,9 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
                   <Message size="huge" floating>
                     <b>{`Q. ${he.decode(data[questionIndex].question)}`}</b>
                   </Message>
+                  {data[questionIndex].promptTable && (
+                    <PromptTable table={data[questionIndex].promptTable} />
+                  )}
                   <br />
                   <Item.Description>
                     <h3>Please choose one of the following answers:</h3>
@@ -140,6 +165,13 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
       </Container>
     </Item.Header>
   );
+};
+
+PromptTable.propTypes = {
+  table: PropTypes.shape({
+    headers: PropTypes.arrayOf(PropTypes.string).isRequired,
+    rows: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.string)).isRequired,
+  }).isRequired,
 };
 
 Quiz.propTypes = {
