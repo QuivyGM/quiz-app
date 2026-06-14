@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import {
   Container,
@@ -49,11 +49,9 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
     if (questionIndex > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [questionIndex]);
 
-  const handleItemClick = (e, { name }) => {
-    setUserSlectedAns(name);
-  };
+  const handleNext = useCallback(() => {
+    if (!userSlectedAns) return;
 
-  const handleNext = () => {
     let point = 0;
     if (userSlectedAns === he.decode(data[questionIndex].correct_answer)) {
       point = 1;
@@ -81,7 +79,64 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
     setQuestionIndex(questionIndex + 1);
     setUserSlectedAns(null);
     setQuestionsAndAnswers(qna);
+  }, [
+    correctAnswers,
+    data,
+    endQuiz,
+    questionIndex,
+    questionsAndAnswers,
+    timeTaken,
+    userSlectedAns,
+  ]);
+
+  const handleAnswerSelection = useCallback(
+    answer => {
+      if (answer === userSlectedAns) {
+        handleNext();
+        return;
+      }
+
+      setUserSlectedAns(answer);
+    },
+    [handleNext, userSlectedAns]
+  );
+
+  const handleItemClick = (e, { name }) => {
+    handleAnswerSelection(name);
   };
+
+  useEffect(() => {
+    const isEditableTarget = target =>
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target?.isContentEditable;
+
+    const handleKeyDown = event => {
+      if (isEditableTarget(event.target)) return;
+
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        handleNext();
+        return;
+      }
+
+      const optionIndex = Number(event.key) - 1;
+
+      if (
+        Number.isInteger(optionIndex) &&
+        optionIndex >= 0 &&
+        optionIndex < data[questionIndex].options.length
+      ) {
+        const selectedAnswer = he.decode(data[questionIndex].options[optionIndex]);
+
+        event.preventDefault();
+        handleAnswerSelection(selectedAnswer);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [data, handleAnswerSelection, handleNext, questionIndex]);
 
   const timeOver = timeTaken => {
     return endQuiz({

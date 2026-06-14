@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Menu, Button } from 'semantic-ui-react';
 
 const headerMenuStyle = {
+  backgroundColor: '#2185d0',
   minHeight: 72,
   position: 'relative',
 };
