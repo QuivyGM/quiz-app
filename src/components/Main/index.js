@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Container,
@@ -22,17 +22,29 @@ import {
   QUESTIONS_TYPE,
   COUNTDOWN_TIME,
 } from '../../constants';
-import { shuffle } from '../../utils';
+import {
+  getQuizScoreSummary,
+  resetQuizScoreHistory,
+  shuffle,
+} from '../../utils';
 import CUSTOM_QUIZZES from '../../data/customQuizzes';
 
 import Offline from '../Offline';
+
+const QUIZ_SETTINGS_STORAGE_KEY = 'quizAppSettings';
+
+const DEFAULT_COUNTDOWN_TIME = {
+  hours: 0,
+  minutes: 120,
+  seconds: 0,
+};
 
 const categoryPromptStyle = {
   paddingTop: 16,
 };
 
 const categorySelectionStyle = {
-  border: '1px solid rgba(34, 36, 38, 0.15)',
+  border: '1px solid rgba(92, 79, 74, 0.24)',
   borderRadius: 4,
   maxHeight: 220,
   overflowY: 'auto',
@@ -45,9 +57,82 @@ const categoryPanelBaseStyle = {
   transition: 'max-height 260ms ease, opacity 220ms ease, margin-top 260ms ease',
 };
 
+const sourcePanelBaseStyle = {
+  overflow: 'hidden',
+  transition: 'max-height 320ms ease, opacity 240ms ease',
+};
+
 const categoryCheckboxStyle = {
   display: 'block',
+  marginBottom: 0,
+};
+
+const categoryRowStyle = {
+  alignItems: 'center',
+  display: 'flex',
+  gap: 12,
+  justifyContent: 'space-between',
   marginBottom: 10,
+};
+
+const categoryNameStyle = {
+  flex: '1 1 auto',
+  minWidth: 0,
+};
+
+const categoryScoreHeaderStyle = {
+  ...categoryRowStyle,
+  color: 'rgba(92, 79, 74, 0.78)',
+  fontSize: 12,
+  fontWeight: 'bold',
+};
+
+const categoryScoreStyle = {
+  color: 'rgba(92, 79, 74, 0.78)',
+  display: 'grid',
+  flexShrink: 0,
+  fontSize: 12,
+  gap: 8,
+  gridTemplateColumns: '36px 36px 36px',
+  textAlign: 'right',
+};
+
+const categoryScoreHeaderColumnsStyle = {
+  ...categoryScoreStyle,
+  fontWeight: 'bold',
+};
+
+const categoryScoreValueStyle = {
+  flexShrink: 0,
+  whiteSpace: 'nowrap',
+};
+
+const shuffleOptionsStyle = {
+  alignItems: 'center',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '16px 28px',
+  justifyContent: 'space-between',
+  marginBottom: 14,
+  marginTop: 14,
+};
+
+const shuffleToggleGroupStyle = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '16px 28px',
+};
+
+const resetScoresButtonStyle = {
+  boxShadow: 'none',
+  color: 'rgba(92, 79, 74, 0.58)',
+  opacity: 0.68,
+};
+
+const timerPanelStyle = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 4,
 };
 
 const CUSTOM_CATEGORY_OPTIONS = CUSTOM_CATEGORIES.filter(
@@ -68,7 +153,12 @@ const getCustomQuestionCount = category => {
 const getCustomQuestionPool = categories =>
   categories.reduce(
     (questions, category) =>
-      questions.concat(CUSTOM_QUIZZES[category]?.questions || []),
+      questions.concat(
+        (CUSTOM_QUIZZES[category]?.questions || []).map(question => ({
+          ...question,
+          customCategory: category,
+        }))
+      ),
     []
   );
 
@@ -76,6 +166,23 @@ const getAvailableCustomCategoryValues = () =>
   CUSTOM_CATEGORY_OPTIONS.filter(
     category => getCustomQuestionCount(category.value) > 0
   ).map(category => category.value);
+
+const getAverageCustomQuestionCount = () => {
+  const categoryQuestionCounts = CUSTOM_CATEGORY_OPTIONS.map(category =>
+    getCustomQuestionCount(category.value)
+  ).filter(questionCount => questionCount > 0);
+
+  if (!categoryQuestionCounts.length) {
+    return 0;
+  }
+
+  return Math.round(
+    categoryQuestionCounts.reduce(
+      (total, questionCount) => total + questionCount,
+      0
+    ) / categoryQuestionCounts.length
+  );
+};
 
 const getRandomCategoryQuestionLimit = count => {
   const categoryQuestionCounts = CUSTOM_CATEGORY_OPTIONS.map(category =>
@@ -113,22 +220,134 @@ const getCategoryPanelStyle = (isOpen, maxHeight) => ({
   pointerEvents: isOpen ? 'auto' : 'none',
 });
 
+const getSourcePanelStyle = (isOpen, maxHeight) => ({
+  ...sourcePanelBaseStyle,
+  maxHeight: isOpen ? maxHeight : 0,
+  opacity: isOpen ? 1 : 0,
+  pointerEvents: isOpen ? 'auto' : 'none',
+});
+
+const getSavedQuizSettings = () => {
+  try {
+    return JSON.parse(localStorage.getItem(QUIZ_SETTINGS_STORAGE_KEY)) || {};
+  } catch (error) {
+    return {};
+  }
+};
+
+const getSavedValue = (settings, key, fallback, isValid = Boolean) =>
+  isValid(settings[key]) ? settings[key] : fallback;
+
+const getSavedNumber = (settings, key, fallback) => {
+  const value = Number(settings[key]);
+
+  return Number.isFinite(value) ? value : fallback;
+};
+
+const applyQuizOrderSettings = (
+  questions,
+  questionCount,
+  shuffleQuestions,
+  shuffleOptions
+) =>
+  (shuffleQuestions ? shuffle(questions) : questions)
+    .slice(0, questionCount)
+    .map(question => ({
+      ...question,
+      options: shuffleOptions ? shuffle(question.options) : question.options,
+    }));
+
+const getScoreSummaryText = (category, orderSettings) => {
+  const summary = getQuizScoreSummary(category, orderSettings);
+
+  if (!summary) {
+    return {
+      latest: '--',
+      average: '--',
+      best: '--',
+    };
+  }
+
+  return {
+    latest: `${summary.latest}%`,
+    average: `${summary.average}%`,
+    best: `${summary.best}%`,
+  };
+};
+
 const Main = ({ startQuiz }) => {
-  const [quizSource, setQuizSource] = useState('custom');
-  const [customCategoryMode, setCustomCategoryMode] = useState('all');
-  const [randomCategoryCount, setRandomCategoryCount] = useState(1);
-  const [selectedCustomCategories, setSelectedCustomCategories] = useState([]);
-  const [publicCategory, setPublicCategory] = useState('0');
-  const [numOfQuestions, setNumOfQuestions] = useState(
-    getCustomQuestionCount('customAny')
+  const [savedQuizSettings] = useState(getSavedQuizSettings);
+  const [quizSource, setQuizSource] = useState(
+    getSavedValue(savedQuizSettings, 'quizSource', 'custom', value =>
+      ['custom', 'public'].includes(value)
+    )
   );
-  const [difficulty, setDifficulty] = useState('easy');
-  const [questionsType, setQuestionsType] = useState('0');
-  const [countdownTime, setCountdownTime] = useState({
-    hours: 0,
-    minutes: 120,
-    seconds: 0,
-  });
+  const [customCategoryMode, setCustomCategoryMode] = useState(
+    getSavedValue(savedQuizSettings, 'customCategoryMode', 'all', value =>
+      ['all', 'random', 'selected'].includes(value)
+    )
+  );
+  const [randomCategoryCount, setRandomCategoryCount] = useState(
+    getSavedNumber(savedQuizSettings, 'randomCategoryCount', 1)
+  );
+  const [selectedCustomCategories, setSelectedCustomCategories] = useState(
+    getSavedValue(
+      savedQuizSettings,
+      'selectedCustomCategories',
+      [],
+      Array.isArray
+    ).filter(category => CUSTOM_QUIZZES[category])
+  );
+  const [publicCategory, setPublicCategory] = useState(
+    getSavedValue(savedQuizSettings, 'publicCategory', '0', value =>
+      OPEN_TRIVIA_CATEGORIES.some(category => category.value === value)
+    )
+  );
+  const [numOfQuestions, setNumOfQuestions] = useState(
+    getSavedNumber(
+      savedQuizSettings,
+      'numOfQuestions',
+      getAverageCustomQuestionCount()
+    )
+  );
+  const [difficulty, setDifficulty] = useState(
+    getSavedValue(savedQuizSettings, 'difficulty', 'easy', value =>
+      DIFFICULTY.some(difficulty => difficulty.value === value)
+    )
+  );
+  const [questionsType, setQuestionsType] = useState(
+    getSavedValue(savedQuizSettings, 'questionsType', '0', value =>
+      QUESTIONS_TYPE.some(type => type.value === value)
+    )
+  );
+  const [countdownTime, setCountdownTime] = useState(
+    getSavedValue(
+      savedQuizSettings,
+      'countdownTime',
+      DEFAULT_COUNTDOWN_TIME,
+      value =>
+        value &&
+        Number.isFinite(Number(value.hours)) &&
+        Number.isFinite(Number(value.minutes)) &&
+        Number.isFinite(Number(value.seconds))
+    )
+  );
+  const [hasTimer, setHasTimer] = useState(
+    getSavedValue(savedQuizSettings, 'hasTimer', true, value =>
+      typeof value === 'boolean'
+    )
+  );
+  const [shuffleQuestions, setShuffleQuestions] = useState(
+    getSavedValue(savedQuizSettings, 'shuffleQuestions', true, value =>
+      typeof value === 'boolean'
+    )
+  );
+  const [shuffleOptions, setShuffleOptions] = useState(
+    getSavedValue(savedQuizSettings, 'shuffleOptions', true, value =>
+      typeof value === 'boolean'
+    )
+  );
+  const [scoreHistoryVersion, setScoreHistoryVersion] = useState(0);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
   const [offline, setOffline] = useState(false);
@@ -145,10 +364,14 @@ const Main = ({ startQuiz }) => {
   ).length;
   const customQuestionLimit =
     customCategoryMode === 'all'
-      ? getCustomQuestionCount('customAny')
+      ? getAverageCustomQuestionCount()
       : customCategoryMode === 'random'
       ? getRandomCategoryQuestionLimit(randomCategoryCount)
       : selectedCategoryQuestionCount;
+  const effectiveShuffleQuestions =
+    customCategoryMode === 'selected' ? shuffleQuestions : true;
+  const effectiveShuffleOptions =
+    customCategoryMode === 'selected' ? shuffleOptions : true;
   const hasCustomCategorySelection =
     customCategoryMode !== 'selected' || selectedCustomCategories.length > 0;
   const hasRandomCategoryCount =
@@ -163,10 +386,50 @@ const Main = ({ startQuiz }) => {
         numOfQuestions > 0 &&
         numOfQuestions <= customQuestionLimit
       : category && numOfQuestions && difficulty && questionsType) &&
-    (countdownTime.hours || countdownTime.minutes || countdownTime.seconds)
+    (!hasTimer ||
+      countdownTime.hours ||
+      countdownTime.minutes ||
+      countdownTime.seconds)
   ) {
     allFieldsSelected = true;
   }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        QUIZ_SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          quizSource,
+          customCategoryMode,
+          randomCategoryCount,
+          selectedCustomCategories,
+          publicCategory,
+          numOfQuestions,
+          difficulty,
+          questionsType,
+          countdownTime,
+          hasTimer,
+          shuffleQuestions,
+          shuffleOptions,
+        })
+      );
+    } catch (error) {
+      // Storage can be unavailable in private browsing or restricted contexts.
+    }
+  }, [
+    quizSource,
+    customCategoryMode,
+    randomCategoryCount,
+    selectedCustomCategories,
+    publicCategory,
+    numOfQuestions,
+    difficulty,
+    questionsType,
+    countdownTime,
+    hasTimer,
+    shuffleQuestions,
+    shuffleOptions,
+  ]);
 
   const fetchData = () => {
     setProcessing(true);
@@ -206,17 +469,23 @@ const Main = ({ startQuiz }) => {
       }
 
       setTimeout(() => {
-        const selectedQuestions = shuffle(customQuestionPool)
-          .slice(0, numOfQuestions)
-          .map(question => ({
-            ...question,
-            options: shuffle(question.options),
-          }));
+        const selectedQuestions = applyQuizOrderSettings(
+          customQuestionPool,
+          numOfQuestions,
+          effectiveShuffleQuestions,
+          effectiveShuffleOptions
+        );
 
         setProcessing(false);
         startQuiz(
           selectedQuestions,
-          countdownTime.hours + countdownTime.minutes + countdownTime.seconds
+          hasTimer
+            ? countdownTime.hours + countdownTime.minutes + countdownTime.seconds
+            : null,
+          {
+            shuffleQuestions: effectiveShuffleQuestions,
+            shuffleOptions: effectiveShuffleOptions,
+          }
         );
       }, 1000);
 
@@ -250,17 +519,27 @@ const Main = ({ startQuiz }) => {
             return;
           }
 
-          results.forEach(element => {
-            element.options = shuffle([
+          const questions = results.map(element => ({
+            ...element,
+            options: [
               element.correct_answer,
               ...element.incorrect_answers,
-            ]);
-          });
+            ],
+          }));
+          const selectedQuestions = applyQuizOrderSettings(
+            questions,
+            questions.length,
+            true,
+            true
+          );
 
           setProcessing(false);
           startQuiz(
-            results,
-            countdownTime.hours + countdownTime.minutes + countdownTime.seconds
+            selectedQuestions,
+            hasTimer
+              ? countdownTime.hours + countdownTime.minutes + countdownTime.seconds
+              : null,
+            { shuffleQuestions: true, shuffleOptions: true }
           );
         }, 1000)
       )
@@ -305,7 +584,7 @@ const Main = ({ startQuiz }) => {
                     active={quizSource === 'custom'}
                     onClick={() => {
                       setQuizSource('custom');
-                      setNumOfQuestions(getCustomQuestionCount('customAny'));
+                      setNumOfQuestions(getAverageCustomQuestionCount());
                       setError(null);
                     }}
                     disabled={processing}
@@ -325,8 +604,7 @@ const Main = ({ startQuiz }) => {
                   />
                 </Button.Group>
                 <br />
-                {isCustomQuiz ? (
-                  <>
+                <div style={getSourcePanelStyle(isCustomQuiz, 520)}>
                     <p style={categoryPromptStyle}>Question source</p>
                     <Button.Group fluid widths="3">
                       <Button
@@ -335,7 +613,7 @@ const Main = ({ startQuiz }) => {
                         active={customCategoryMode === 'all'}
                         onClick={() => {
                           setCustomCategoryMode('all');
-                          setNumOfQuestions(getCustomQuestionCount('customAny'));
+                          setNumOfQuestions(getAverageCustomQuestionCount());
                         }}
                         disabled={processing}
                       />
@@ -408,42 +686,128 @@ const Main = ({ startQuiz }) => {
                     <div
                       style={getCategoryPanelStyle(
                         customCategoryMode === 'selected',
-                        255
+                        325
                       )}
                     >
-                      <div style={categorySelectionStyle}>
-                        {CUSTOM_CATEGORY_OPTIONS.map(category => (
+                      <div style={shuffleOptionsStyle}>
+                        <div style={shuffleToggleGroupStyle}>
                           <Checkbox
-                            key={category.value}
-                            label={category.text}
-                            checked={selectedCustomCategories.includes(
-                              category.value
-                            )}
-                            onChange={() => {
-                              setSelectedCustomCategories(currentCategories =>
-                                currentCategories.includes(category.value)
-                                  ? currentCategories.filter(
-                                      currentCategory =>
-                                        currentCategory !== category.value
-                                    )
-                                  : currentCategories.concat(category.value)
-                              );
-                            }}
-                            disabled={
-                              processing || customCategoryMode !== 'selected'
+                            toggle
+                            label="Shuffle questions"
+                            checked={shuffleQuestions}
+                            onChange={() =>
+                              setShuffleQuestions(
+                                currentShuffleQuestions =>
+                                  !currentShuffleQuestions
+                              )
                             }
-                            style={categoryCheckboxStyle}
+                            disabled={
+                              processing ||
+                              customCategoryMode !== 'selected'
+                            }
                           />
-                        ))}
+                          <Checkbox
+                            toggle
+                            label="Shuffle choices"
+                            checked={shuffleOptions}
+                            onChange={() =>
+                              setShuffleOptions(
+                                currentShuffleOptions =>
+                                  !currentShuffleOptions
+                              )
+                            }
+                            disabled={
+                              processing ||
+                              customCategoryMode !== 'selected'
+                            }
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="mini"
+                          basic
+                          icon="trash"
+                          aria-label="Reset scores"
+                          style={resetScoresButtonStyle}
+                          onClick={() => {
+                            resetQuizScoreHistory({
+                              shuffleQuestions,
+                              shuffleOptions,
+                            });
+                            setScoreHistoryVersion(
+                              currentVersion => currentVersion + 1
+                            );
+                          }}
+                          disabled={
+                            processing ||
+                            customCategoryMode !== 'selected'
+                          }
+                        />
+                      </div>
+                      <div
+                        key={scoreHistoryVersion}
+                        style={categorySelectionStyle}
+                      >
+                        <div style={categoryScoreHeaderStyle}>
+                          <span style={categoryNameStyle}>Name</span>
+                          <span style={categoryScoreHeaderColumnsStyle}>
+                            <span style={categoryScoreValueStyle}>Last</span>
+                            <span style={categoryScoreValueStyle}>Avg</span>
+                            <span style={categoryScoreValueStyle}>Top</span>
+                          </span>
+                        </div>
+                        {CUSTOM_CATEGORY_OPTIONS.map(category => {
+                          const scoreSummary = getScoreSummaryText(category.value, {
+                            shuffleQuestions,
+                            shuffleOptions,
+                          });
+
+                          return (
+                            <div key={category.value} style={categoryRowStyle}>
+                              <Checkbox
+                                label={category.text}
+                                checked={selectedCustomCategories.includes(
+                                  category.value
+                                )}
+                                onChange={() => {
+                                  setSelectedCustomCategories(
+                                    currentCategories =>
+                                      currentCategories.includes(category.value)
+                                        ? currentCategories.filter(
+                                            currentCategory =>
+                                              currentCategory !== category.value
+                                          )
+                                        : currentCategories.concat(category.value)
+                                  );
+                                }}
+                                disabled={
+                                  processing ||
+                                  customCategoryMode !== 'selected'
+                                }
+                                style={categoryCheckboxStyle}
+                              />
+                              <span style={categoryScoreStyle}>
+                                <span style={categoryScoreValueStyle}>
+                                  {scoreSummary.latest}
+                                </span>
+                                <span style={categoryScoreValueStyle}>
+                                  {scoreSummary.average}
+                                </span>
+                                <span style={categoryScoreValueStyle}>
+                                  {scoreSummary.best}
+                                </span>
+                              </span>
+                            </div>
+                          );
+                        })}
                         <small>
                           {selectedCustomCategories.length} categories selected
                           - {selectedCategoryQuestionCount} questions available
                         </small>
                       </div>
                     </div>
-                  </>
-                ) : (
-                  <>
+                </div>
+                <div style={getSourcePanelStyle(!isCustomQuiz, 105)}>
                     <p style={categoryPromptStyle}>Which quiz category?</p>
                     <Dropdown
                       fluid
@@ -454,8 +818,7 @@ const Main = ({ startQuiz }) => {
                       onChange={(e, { value }) => setPublicCategory(value)}
                       disabled={processing}
                     />
-                  </>
-                )}
+                </div>
                 <br />
                 <p style={categoryPromptStyle}>
                   How many questions do you want in your quiz?
@@ -519,39 +882,50 @@ const Main = ({ startQuiz }) => {
                 )}
                 <br />
                 <p>Please select the countdown time for your quiz.</p>
-                <Dropdown
-                  search
-                  selection
-                  name="hours"
-                  placeholder="Select Hours"
-                  header="Select Hours"
-                  options={COUNTDOWN_TIME.hours}
-                  value={countdownTime.hours}
-                  onChange={handleTimeChange}
+                <Checkbox
+                  toggle
+                  label="No timer"
+                  checked={!hasTimer}
+                  onChange={() => setHasTimer(currentHasTimer => !currentHasTimer)}
                   disabled={processing}
                 />
-                <Dropdown
-                  search
-                  selection
-                  name="minutes"
-                  placeholder="Select Minutes"
-                  header="Select Minutes"
-                  options={COUNTDOWN_TIME.minutes}
-                  value={countdownTime.minutes}
-                  onChange={handleTimeChange}
-                  disabled={processing}
-                />
-                <Dropdown
-                  search
-                  selection
-                  name="seconds"
-                  placeholder="Select Seconds"
-                  header="Select Seconds"
-                  options={COUNTDOWN_TIME.seconds}
-                  value={countdownTime.seconds}
-                  onChange={handleTimeChange}
-                  disabled={processing}
-                />
+                <div style={getCategoryPanelStyle(hasTimer, 95)}>
+                  <div style={timerPanelStyle}>
+                    <Dropdown
+                      search
+                      selection
+                      name="hours"
+                      placeholder="Select Hours"
+                      header="Select Hours"
+                      options={COUNTDOWN_TIME.hours}
+                      value={countdownTime.hours}
+                      onChange={handleTimeChange}
+                      disabled={processing}
+                    />
+                    <Dropdown
+                      search
+                      selection
+                      name="minutes"
+                      placeholder="Select Minutes"
+                      header="Select Minutes"
+                      options={COUNTDOWN_TIME.minutes}
+                      value={countdownTime.minutes}
+                      onChange={handleTimeChange}
+                      disabled={processing}
+                    />
+                    <Dropdown
+                      search
+                      selection
+                      name="seconds"
+                      placeholder="Select Seconds"
+                      header="Select Seconds"
+                      options={COUNTDOWN_TIME.seconds}
+                      value={countdownTime.seconds}
+                      onChange={handleTimeChange}
+                      disabled={processing}
+                    />
+                  </div>
+                </div>
               </Item.Meta>
               <Divider />
               <Item.Extra>

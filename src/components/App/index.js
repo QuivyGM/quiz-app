@@ -6,24 +6,48 @@ import Main from '../Main';
 import Quiz from '../Quiz';
 import Result from '../Result';
 
-import { shuffle } from '../../utils';
+import { recordQuizScoreHistory, shuffle } from '../../utils';
+
+const DEFAULT_QUIZ_ORDER_SETTINGS = {
+  shuffleQuestions: true,
+  shuffleOptions: true,
+};
+
+const applyQuizOrderSettings = (data, orderSettings) => {
+  const orderedData = orderSettings.shuffleQuestions ? shuffle(data) : data;
+
+  return orderedData.map(element => ({
+    ...element,
+    options: orderSettings.shuffleOptions
+      ? shuffle(element.options)
+      : element.options,
+  }));
+};
 
 const App = () => {
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState(null);
   const [data, setData] = useState(null);
+  const [originalData, setOriginalData] = useState(null);
   const [countdownTime, setCountdownTime] = useState(null);
   const [isQuizStarted, setIsQuizStarted] = useState(false);
   const [isQuizCompleted, setIsQuizCompleted] = useState(false);
   const [resultData, setResultData] = useState(null);
+  const [quizOrderSettings, setQuizOrderSettings] = useState(
+    DEFAULT_QUIZ_ORDER_SETTINGS
+  );
 
-  const startQuiz = (data, countdownTime) => {
+  const startQuiz = (data, countdownTime, orderSettings) => {
     setLoading(true);
     setLoadingMessage({
       title: 'Loading your quiz...',
       message: "It won't be long!",
     });
+    const nextOrderSettings = orderSettings || DEFAULT_QUIZ_ORDER_SETTINGS;
+
     setCountdownTime(countdownTime);
+    setOriginalData(data);
+    setQuizOrderSettings(nextOrderSettings);
 
     setTimeout(() => {
       setData(data);
@@ -38,6 +62,7 @@ const App = () => {
       title: 'Fetching your results...',
       message: 'Just a moment!',
     });
+    recordQuizScoreHistory(resultData.questionsAndAnswers, quizOrderSettings);
 
     setTimeout(() => {
       setIsQuizStarted(false);
@@ -54,12 +79,12 @@ const App = () => {
       message: "It won't take long!",
     });
 
-    const shuffledData = shuffle(data);
-    shuffledData.forEach(element => {
-      element.options = shuffle(element.options);
-    });
+    const replayData = applyQuizOrderSettings(
+      originalData || data,
+      quizOrderSettings
+    );
 
-    setData(shuffledData);
+    setData(replayData);
 
     setTimeout(() => {
       setIsQuizStarted(true);
@@ -78,6 +103,7 @@ const App = () => {
 
     setTimeout(() => {
       setData(null);
+      setOriginalData(null);
       setCountdownTime(null);
       setIsQuizStarted(false);
       setIsQuizCompleted(false);
@@ -86,18 +112,38 @@ const App = () => {
     }, 1000);
   };
 
+  const goHome = () => {
+    if (!isQuizStarted && !isQuizCompleted) return;
+
+    resetQuiz();
+  };
+
+  const getActiveView = () => {
+    if (loading) return 'loading';
+    if (isQuizStarted) return 'quiz';
+    if (isQuizCompleted) return 'result';
+
+    return 'home';
+  };
+
   return (
-    <Layout>
-      {loading && <Loader {...loadingMessage} />}
-      {!loading && !isQuizStarted && !isQuizCompleted && (
-        <Main startQuiz={startQuiz} />
-      )}
-      {!loading && isQuizStarted && (
-        <Quiz data={data} countdownTime={countdownTime} endQuiz={endQuiz} />
-      )}
-      {!loading && isQuizCompleted && (
-        <Result {...resultData} replayQuiz={replayQuiz} resetQuiz={resetQuiz} />
-      )}
+    <Layout goHome={goHome}>
+      <div key={getActiveView()} className="app-screen-dropdown">
+        {loading && <Loader {...loadingMessage} />}
+        {!loading && !isQuizStarted && !isQuizCompleted && (
+          <Main startQuiz={startQuiz} />
+        )}
+        {!loading && isQuizStarted && (
+          <Quiz data={data} countdownTime={countdownTime} endQuiz={endQuiz} />
+        )}
+        {!loading && isQuizCompleted && (
+          <Result
+            {...resultData}
+            replayQuiz={replayQuiz}
+            resetQuiz={resetQuiz}
+          />
+        )}
+      </div>
     </Layout>
   );
 };

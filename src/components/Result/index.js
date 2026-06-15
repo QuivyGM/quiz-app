@@ -1,9 +1,29 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Container, Menu } from 'semantic-ui-react';
+import { Button, Container, Menu } from 'semantic-ui-react';
 
+import ShareButton from '../ShareButton';
 import Stats from './Stats';
 import QNA from './QNA';
+
+const resultViewportStyle = {
+  overflow: 'hidden',
+};
+
+const getResultTrackStyle = activeTab => ({
+  display: 'grid',
+  gridTemplateColumns: '100% 100%',
+  transform: activeTab === 'Stats' ? 'translateX(0)' : 'translateX(-100%)',
+  transition: 'transform 320ms ease',
+});
+
+const resultPanelStyle = {
+  minWidth: 0,
+};
+
+const resultActionsStyle = {
+  marginTop: 20,
+};
 
 const Result = ({
   totalQuestions,
@@ -33,16 +53,41 @@ const Result = ({
           onClick={handleTabClick}
         />
       </Menu>
-      {activeTab === 'Stats' && (
-        <Stats
-          totalQuestions={totalQuestions}
-          correctAnswers={correctAnswers}
-          timeTaken={timeTaken}
-          replayQuiz={replayQuiz}
-          resetQuiz={resetQuiz}
+      <div style={resultViewportStyle}>
+        <div style={getResultTrackStyle(activeTab)}>
+          <div style={resultPanelStyle}>
+            <Stats
+              totalQuestions={totalQuestions}
+              correctAnswers={correctAnswers}
+              timeTaken={timeTaken}
+            />
+          </div>
+          <div style={resultPanelStyle}>
+            <QNA questionsAndAnswers={questionsAndAnswers} />
+          </div>
+        </div>
+      </div>
+      <div style={resultActionsStyle}>
+        <Button
+          primary
+          content="Play Again"
+          onClick={replayQuiz}
+          size="big"
+          icon="redo"
+          labelPosition="left"
+          style={{ marginRight: 15, marginBottom: 8 }}
         />
-      )}
-      {activeTab === 'QNA' && <QNA questionsAndAnswers={questionsAndAnswers} />}
+        <Button
+          color="teal"
+          content="Back to Home"
+          onClick={resetQuiz}
+          size="big"
+          icon="home"
+          labelPosition="left"
+          style={{ marginBottom: 8 }}
+        />
+        <ShareButton />
+      </div>
       <br />
     </Container>
   );
@@ -51,7 +96,7 @@ const Result = ({
 Result.propTypes = {
   totalQuestions: PropTypes.number.isRequired,
   correctAnswers: PropTypes.number.isRequired,
-  timeTaken: PropTypes.number.isRequired,
+  timeTaken: PropTypes.number,
   questionsAndAnswers: PropTypes.array.isRequired,
   replayQuiz: PropTypes.func.isRequired,
   resetQuiz: PropTypes.func.isRequired,

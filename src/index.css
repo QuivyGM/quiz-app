@@ -1,5 +1,122 @@
 @import url(../node_modules/semantic-ui-css/semantic.min.css);
 
 html {
+  background: #5c4f4a;
   scrollbar-gutter: stable both-edges;
+}
+
+body {
+  background:
+    radial-gradient(circle at top, rgba(237, 233, 230, 0.24), transparent 34rem),
+    linear-gradient(rgba(92, 79, 74, 0.28), rgba(92, 79, 74, 0.28)),
+    #5c4f4a;
+  min-height: 100vh;
+}
+
+main {
+  padding: 28px 0;
+}
+
+main .ui.container > .ui.segment,
+main .ui.container > .ui.placeholder.segment {
+  background: #d8d0ca !important;
+  box-shadow: 0 18px 45px rgba(92, 79, 74, 0.28);
+}
+
+main .ui.segment .ui.message,
+main .ui.segment .ui.menu,
+main .ui.segment .ui.table,
+main .ui.segment .ui.input > input,
+main .ui.segment .ui.selection.dropdown,
+main .ui.segment .ui.button,
+main .ui.segment .ui.header.block {
+  box-shadow: 0 5px 15px rgba(92, 79, 74, 0.1);
+}
+
+main .ui.segment .ui.message,
+main .ui.segment .ui.menu,
+main .ui.segment .ui.table,
+main .ui.segment .ui.input > input,
+main .ui.segment .ui.selection.dropdown {
+  background: #ede9e6;
+}
+
+main .ui.vertical.menu .item {
+  background: #ede9e6;
+}
+
+main .ui.vertical.menu .item.active,
+main .ui.vertical.menu .item:hover {
+  background: #f3efec;
+}
+
+main .ui.primary.button,
+main .ui.primary.buttons .button {
+  background-color: #c9996b;
+  color: #ede9e6;
+}
+
+main .ui.primary.button:hover,
+main .ui.primary.buttons .button:hover,
+main .ui.primary.button:focus,
+main .ui.primary.buttons .button:focus {
+  background-color: #b8865c;
+  color: #ede9e6;
+}
+
+main .ui.teal.button,
+main .ui.teal.buttons .button {
+  background-color: #5c766d;
+  color: #ede9e6;
+}
+
+main .ui.teal.button:hover,
+main .ui.teal.buttons .button:hover,
+main .ui.teal.button:focus,
+main .ui.teal.buttons .button:focus {
+  background-color: #4f665e;
+  color: #ede9e6;
+}
+
+main .ui.header,
+main .ui.table,
+main .ui.form,
+main .ui.input > input,
+main .ui.selection.dropdown,
+main .ui.menu,
+main .ui.message {
+  color: #5c4f4a;
+}
+
+.quiz-question-swipe {
+  animation: quizQuestionSwipe 260ms ease;
+}
+
+.app-screen-dropdown {
+  animation: appScreenDropdown 260ms ease;
+  transform-origin: top center;
+}
+
+@keyframes quizQuestionSwipe {
+  from {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes appScreenDropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scaleY(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
 }

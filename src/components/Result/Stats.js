@@ -1,20 +1,16 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { Segment, Header, Button } from 'semantic-ui-react';
+import { Segment, Header } from 'semantic-ui-react';
 
-import ShareButton from '../ShareButton';
 import { calculateScore, calculateGrade, timeConverter } from '../../utils';
 
-const Stats = ({
-  totalQuestions,
-  correctAnswers,
-  timeTaken,
-  replayQuiz,
-  resetQuiz,
-}) => {
+const Stats = ({ totalQuestions, correctAnswers, timeTaken }) => {
   const score = calculateScore(totalQuestions, correctAnswers);
   const { grade, remarks } = calculateGrade(score);
-  const { hours, minutes, seconds } = timeConverter(timeTaken);
+  const hasTimeTaken = timeTaken !== null && timeTaken !== undefined;
+  const { hours, minutes, seconds } = hasTimeTaken
+    ? timeConverter(timeTaken)
+    : {};
 
   return (
     <Segment>
@@ -38,29 +34,10 @@ const Stats = ({
       </Header>
       <Header as="h3" textAlign="center" block>
         Time Taken:{' '}
-        {`${Number(hours)}h ${Number(minutes)}m ${Number(seconds)}s`}
+        {hasTimeTaken
+          ? `${Number(hours)}h ${Number(minutes)}m ${Number(seconds)}s`
+          : 'No timer'}
       </Header>
-      <div style={{ marginTop: 35 }}>
-        <Button
-          primary
-          content="Play Again"
-          onClick={replayQuiz}
-          size="big"
-          icon="redo"
-          labelPosition="left"
-          style={{ marginRight: 15, marginBottom: 8 }}
-        />
-        <Button
-          color="teal"
-          content="Back to Home"
-          onClick={resetQuiz}
-          size="big"
-          icon="home"
-          labelPosition="left"
-          style={{ marginBottom: 8 }}
-        />
-        <ShareButton />
-      </div>
     </Segment>
   );
 };
@@ -68,9 +45,7 @@ const Stats = ({
 Stats.propTypes = {
   totalQuestions: PropTypes.number.isRequired,
   correctAnswers: PropTypes.number.isRequired,
-  timeTaken: PropTypes.number.isRequired,
-  replayQuiz: PropTypes.func.isRequired,
-  resetQuiz: PropTypes.func.isRequired,
+  timeTaken: PropTypes.number,
 };
 
 export default Stats;

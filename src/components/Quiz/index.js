@@ -1,4 +1,9 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import {
   Container,
@@ -38,15 +43,29 @@ const PromptTable = ({ table }) => (
   </Table>
 );
 
+const getQuestionPanelStyle = height => ({
+  height: height ? `${height}px` : 'auto',
+  overflow: 'hidden',
+  transition: 'height 260ms ease',
+});
+
 const Quiz = ({ data, countdownTime, endQuiz }) => {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [userSlectedAns, setUserSlectedAns] = useState(null);
   const [questionsAndAnswers, setQuestionsAndAnswers] = useState([]);
   const [timeTaken, setTimeTaken] = useState(null);
+  const [questionPanelHeight, setQuestionPanelHeight] = useState(null);
+  const questionPanelRef = useRef(null);
 
   useEffect(() => {
     if (questionIndex > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [questionIndex]);
+
+  useEffect(() => {
+    if (!questionPanelRef.current) return;
+
+    setQuestionPanelHeight(questionPanelRef.current.scrollHeight);
   }, [questionIndex]);
 
   const handleNext = useCallback(() => {
@@ -64,6 +83,7 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
       correct_answer: he.decode(data[questionIndex].correct_answer),
       options: data[questionIndex].options.map(option => he.decode(option)),
       point,
+      customCategory: data[questionIndex].customCategory,
     });
 
     if (questionIndex === data.length - 1) {
@@ -161,44 +181,54 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
                       {`Question No.${questionIndex + 1} of ${data.length}`}
                     </Header.Content>
                   </Header>
-                  <Countdown
-                    countdownTime={countdownTime}
-                    timeOver={timeOver}
-                    setTimeTaken={setTimeTaken}
-                  />
+                  {countdownTime !== null && (
+                    <Countdown
+                      countdownTime={countdownTime}
+                      timeOver={timeOver}
+                      setTimeTaken={setTimeTaken}
+                    />
+                  )}
                 </Item.Extra>
                 <br />
-                <Item.Meta>
-                  <Message size="huge" floating>
-                    <b>{`Q. ${he.decode(data[questionIndex].question)}`}</b>
-                  </Message>
-                  {data[questionIndex].promptTable && (
-                    <PromptTable table={data[questionIndex].promptTable} />
-                  )}
-                  <br />
-                  <Item.Description>
-                    <h3>Please choose one of the following answers:</h3>
-                  </Item.Description>
-                  <Divider />
-                  <Menu vertical fluid size="massive">
-                    {data[questionIndex].options.map((option, i) => {
-                      const letter = getLetter(i);
-                      const decodedOption = he.decode(option);
+                <div style={getQuestionPanelStyle(questionPanelHeight)}>
+                  <div
+                    key={questionIndex}
+                    ref={questionPanelRef}
+                    className="quiz-question-swipe"
+                  >
+                    <Item.Meta>
+                      <Message size="huge" floating>
+                        <b>{`Q. ${he.decode(data[questionIndex].question)}`}</b>
+                      </Message>
+                      {data[questionIndex].promptTable && (
+                        <PromptTable table={data[questionIndex].promptTable} />
+                      )}
+                      <br />
+                      <Item.Description>
+                        <h3>Please choose one of the following answers:</h3>
+                      </Item.Description>
+                      <Divider />
+                      <Menu vertical fluid size="massive">
+                        {data[questionIndex].options.map((option, i) => {
+                          const letter = getLetter(i);
+                          const decodedOption = he.decode(option);
 
-                      return (
-                        <Menu.Item
-                          key={decodedOption}
-                          name={decodedOption}
-                          active={userSlectedAns === decodedOption}
-                          onClick={handleItemClick}
-                        >
-                          <b style={{ marginRight: '8px' }}>{letter}</b>
-                          {decodedOption}
-                        </Menu.Item>
-                      );
-                    })}
-                  </Menu>
-                </Item.Meta>
+                          return (
+                            <Menu.Item
+                              key={decodedOption}
+                              name={decodedOption}
+                              active={userSlectedAns === decodedOption}
+                              onClick={handleItemClick}
+                            >
+                              <b style={{ marginRight: '8px' }}>{letter}</b>
+                              {decodedOption}
+                            </Menu.Item>
+                          );
+                        })}
+                      </Menu>
+                    </Item.Meta>
+                  </div>
+                </div>
                 <Divider />
                 <Item.Extra>
                   <Button
@@ -231,7 +261,7 @@ PromptTable.propTypes = {
 
 Quiz.propTypes = {
   data: PropTypes.array.isRequired,
-  countdownTime: PropTypes.number.isRequired,
+  countdownTime: PropTypes.number,
   endQuiz: PropTypes.func.isRequired,
 };
 
