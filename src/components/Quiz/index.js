@@ -108,6 +108,7 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
       options: data[questionIndex].options.map(option => he.decode(option)),
       point,
       customCategory: data[questionIndex].customCategory,
+      promptTable: data[questionIndex].promptTable,
     });
 
     if (questionIndex === data.length - 1) {

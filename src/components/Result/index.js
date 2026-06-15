@@ -31,9 +31,11 @@ const Result = ({
   timeTaken,
   questionsAndAnswers,
   replayQuiz,
+  replayWrongQuiz,
   resetQuiz,
 }) => {
   const [activeTab, setActiveTab] = useState('Stats');
+  const allCorrect = correctAnswers === totalQuestions;
 
   const handleTabClick = (e, { name }) => {
     setActiveTab(name);
@@ -69,6 +71,15 @@ const Result = ({
       </div>
       <div style={resultActionsStyle}>
         <Button
+          color="teal"
+          content="Back to Home"
+          onClick={resetQuiz}
+          size="big"
+          icon="home"
+          labelPosition="left"
+          style={{ marginRight: 15, marginBottom: 8 }}
+        />
+        <Button
           primary
           content="Play Again"
           onClick={replayQuiz}
@@ -78,12 +89,14 @@ const Result = ({
           style={{ marginRight: 15, marginBottom: 8 }}
         />
         <Button
-          color="teal"
-          content="Back to Home"
-          onClick={resetQuiz}
+          basic={allCorrect}
+          color={allCorrect ? undefined : 'orange'}
+          content="Retry Wrong"
+          onClick={allCorrect ? undefined : replayWrongQuiz}
           size="big"
-          icon="home"
+          icon="repeat"
           labelPosition="left"
+          disabled={allCorrect}
           style={{ marginBottom: 8 }}
         />
         <ShareButton />
@@ -99,6 +112,7 @@ Result.propTypes = {
   timeTaken: PropTypes.number,
   questionsAndAnswers: PropTypes.array.isRequired,
   replayQuiz: PropTypes.func.isRequired,
+  replayWrongQuiz: PropTypes.func.isRequired,
   resetQuiz: PropTypes.func.isRequired,
 };
 

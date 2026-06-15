@@ -72,6 +72,34 @@ const App = () => {
     }, 2000);
   };
 
+  const replayWrongQuiz = () => {
+    const wrongQuestions = (resultData?.questionsAndAnswers ?? [])
+      .filter(q => q.point !== 1)
+      .map(q => ({
+        question: q.question,
+        correct_answer: q.correct_answer,
+        options: q.options,
+        customCategory: q.customCategory,
+        promptTable: q.promptTable,
+      }));
+
+    setLoading(true);
+    setLoadingMessage({
+      title: 'Loading your wrong answers...',
+      message: "Let's get them right this time!",
+    });
+
+    const replayData = applyQuizOrderSettings(wrongQuestions, quizOrderSettings);
+    setData(replayData);
+
+    setTimeout(() => {
+      setIsQuizStarted(true);
+      setIsQuizCompleted(false);
+      setResultData(null);
+      setLoading(false);
+    }, 1000);
+  };
+
   const replayQuiz = () => {
     setLoading(true);
     setLoadingMessage({
@@ -140,6 +168,7 @@ const App = () => {
           <Result
             {...resultData}
             replayQuiz={replayQuiz}
+            replayWrongQuiz={replayWrongQuiz}
             resetQuiz={resetQuiz}
           />
         )}

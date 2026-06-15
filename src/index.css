@@ -109,6 +109,25 @@ main .ui.teal.buttons .button:focus {
   color: #ede9e6;
 }
 
+main .ui.basic.button {
+  box-shadow: 0 0 0 1px #5c4f4a inset !important;
+  color: #5c4f4a !important;
+}
+
+main .ui.orange.button,
+main .ui.orange.buttons .button {
+  background-color: #9e5a3a;
+  color: #ede9e6;
+}
+
+main .ui.orange.button:hover,
+main .ui.orange.buttons .button:hover,
+main .ui.orange.button:focus,
+main .ui.orange.buttons .button:focus {
+  background-color: #8a4d30;
+  color: #ede9e6;
+}
+
 main .ui.header,
 main .ui.table,
 main .ui.form,
