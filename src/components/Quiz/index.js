@@ -56,7 +56,9 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
   const [questionsAndAnswers, setQuestionsAndAnswers] = useState([]);
   const [timeTaken, setTimeTaken] = useState(null);
   const [questionPanelHeight, setQuestionPanelHeight] = useState(null);
+  const [sliderStyle, setSliderStyle] = useState(null);
   const questionPanelRef = useRef(null);
+  const menuWrapperRef = useRef(null);
 
   useEffect(() => {
     if (questionIndex > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -67,6 +69,28 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
 
     setQuestionPanelHeight(questionPanelRef.current.scrollHeight);
   }, [questionIndex]);
+
+  useEffect(() => {
+    if (!userSlectedAns || !menuWrapperRef.current) {
+      setSliderStyle(null);
+      return;
+    }
+    const selectedIndex = data[questionIndex].options.findIndex(
+      opt => he.decode(opt) === userSlectedAns
+    );
+    if (selectedIndex === -1) return;
+    const menuEl = menuWrapperRef.current.querySelector('.ui.vertical.menu');
+    if (!menuEl) return;
+    const items = menuEl.querySelectorAll('.item');
+    const item = items[selectedIndex];
+    if (!item) return;
+    const wrapperRect = menuWrapperRef.current.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    setSliderStyle({
+      top: itemRect.top - wrapperRect.top,
+      height: itemRect.height,
+    });
+  }, [userSlectedAns, data, questionIndex]);
 
   const handleNext = useCallback(() => {
     if (!userSlectedAns) return;
@@ -140,23 +164,41 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
         return;
       }
 
+      const options = data[questionIndex].options;
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const currentIndex = options.findIndex(
+          opt => he.decode(opt) === userSlectedAns
+        );
+        let nextIndex;
+        if (currentIndex === -1) {
+          nextIndex = event.key === 'ArrowDown' ? 0 : options.length - 1;
+        } else {
+          nextIndex =
+            event.key === 'ArrowDown'
+              ? Math.min(currentIndex + 1, options.length - 1)
+              : Math.max(currentIndex - 1, 0);
+        }
+        setUserSlectedAns(he.decode(options[nextIndex]));
+        return;
+      }
+
       const optionIndex = Number(event.key) - 1;
 
       if (
         Number.isInteger(optionIndex) &&
         optionIndex >= 0 &&
-        optionIndex < data[questionIndex].options.length
+        optionIndex < options.length
       ) {
-        const selectedAnswer = he.decode(data[questionIndex].options[optionIndex]);
-
         event.preventDefault();
-        handleAnswerSelection(selectedAnswer);
+        handleAnswerSelection(he.decode(options[optionIndex]));
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [data, handleAnswerSelection, handleNext, questionIndex]);
+  }, [data, handleAnswerSelection, handleNext, questionIndex, userSlectedAns]);
 
   const timeOver = timeTaken => {
     return endQuiz({
@@ -208,24 +250,30 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
                         <h3>Please choose one of the following answers:</h3>
                       </Item.Description>
                       <Divider />
-                      <Menu vertical fluid size="massive">
-                        {data[questionIndex].options.map((option, i) => {
-                          const letter = getLetter(i);
-                          const decodedOption = he.decode(option);
+                      <div className="quiz-menu-wrapper" ref={menuWrapperRef}>
+                        {sliderStyle && (
+                          <div className="quiz-selection-slider" style={sliderStyle} />
+                        )}
+                        <Menu vertical fluid size="massive">
+                          {data[questionIndex].options.map((option, i) => {
+                            const letter = getLetter(i);
+                            const decodedOption = he.decode(option);
+                            const isSelected = userSlectedAns === decodedOption;
 
-                          return (
-                            <Menu.Item
-                              key={decodedOption}
-                              name={decodedOption}
-                              active={userSlectedAns === decodedOption}
-                              onClick={handleItemClick}
-                            >
-                              <b style={{ marginRight: '8px' }}>{letter}</b>
-                              {decodedOption}
-                            </Menu.Item>
-                          );
-                        })}
-                      </Menu>
+                            return (
+                              <Menu.Item
+                                key={decodedOption}
+                                name={decodedOption}
+                                active={isSelected}
+                                onClick={handleItemClick}
+                              >
+                                <b style={{ marginRight: '8px' }}>{letter}</b>
+                                {decodedOption}
+                              </Menu.Item>
+                            );
+                          })}
+                        </Menu>
+                      </div>
                     </Item.Meta>
                   </div>
                 </div>
