@@ -88,17 +88,27 @@ const Result = ({
           labelPosition="left"
           style={{ marginRight: 15, marginBottom: 8 }}
         />
-        <Button
-          basic={allCorrect}
-          color={allCorrect ? undefined : 'orange'}
-          content="Retry Wrong"
-          onClick={allCorrect ? undefined : replayWrongQuiz}
-          size="big"
-          icon="repeat"
-          labelPosition="left"
-          disabled={allCorrect}
-          style={{ marginBottom: 8 }}
-        />
+        {allCorrect ? (
+          <Button
+            basic
+            className="retry-wrong"
+            content="Retry Wrong"
+            icon="repeat"
+            labelPosition="left"
+            size="big"
+            style={{ marginBottom: 8, cursor: 'default', pointerEvents: 'none' }}
+          />
+        ) : (
+          <Button
+            color="orange"
+            content="Retry Wrong"
+            onClick={replayWrongQuiz}
+            size="big"
+            icon="repeat"
+            labelPosition="left"
+            style={{ marginBottom: 8 }}
+          />
+        )}
         <ShareButton />
       </div>
       <br />

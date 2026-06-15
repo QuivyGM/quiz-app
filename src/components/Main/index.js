@@ -20,7 +20,6 @@ import {
   NUM_OF_QUESTIONS,
   DIFFICULTY,
   QUESTIONS_TYPE,
-  COUNTDOWN_TIME,
 } from '../../constants';
 import {
   getQuizScoreSummary,
@@ -132,7 +131,8 @@ const resetScoresButtonStyle = {
 const timerPanelStyle = {
   display: 'flex',
   flexWrap: 'wrap',
-  gap: 4,
+  gap: 8,
+  alignItems: 'center',
 };
 
 const CUSTOM_CATEGORY_OPTIONS = CUSTOM_CATEGORIES.filter(
@@ -347,6 +347,7 @@ const Main = ({ startQuiz }) => {
       typeof value === 'boolean'
     )
   );
+  const [questionCountPreset, setQuestionCountPreset] = useState(null);
   const [scoreHistoryVersion, setScoreHistoryVersion] = useState(0);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
@@ -364,10 +365,16 @@ const Main = ({ startQuiz }) => {
   ).length;
   const customQuestionLimit =
     customCategoryMode === 'all'
-      ? getAverageCustomQuestionCount()
+      ? getCustomQuestionPool(customCategoryValues).length
       : customCategoryMode === 'random'
       ? getRandomCategoryQuestionLimit(randomCategoryCount)
       : selectedCategoryQuestionCount;
+
+  const getMaxQuestionsForMode = mode => {
+    if (mode === 'all') return getCustomQuestionPool(customCategoryValues).length;
+    if (mode === 'random') return getRandomCategoryQuestionLimit(randomCategoryCount);
+    return selectedCategoryQuestionCount;
+  };
   const effectiveShuffleQuestions =
     customCategoryMode === 'selected' ? shuffleQuestions : true;
   const effectiveShuffleOptions =
@@ -383,8 +390,7 @@ const Main = ({ startQuiz }) => {
     (isCustomQuiz
       ? hasCustomCategorySelection &&
         hasRandomCategoryCount &&
-        numOfQuestions > 0 &&
-        numOfQuestions <= customQuestionLimit
+        numOfQuestions > 0
       : category && numOfQuestions && difficulty && questionsType) &&
     (!hasTimer ||
       countdownTime.hours ||
@@ -393,6 +399,12 @@ const Main = ({ startQuiz }) => {
   ) {
     allFieldsSelected = true;
   }
+
+  useEffect(() => {
+    if (customCategoryMode === 'selected' && questionCountPreset === 'max') {
+      setNumOfQuestions(selectedCategoryQuestionCount);
+    }
+  }, [selectedCustomCategories]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -459,19 +471,18 @@ const Main = ({ startQuiz }) => {
         return;
       }
 
-      if (numOfQuestions > customQuestionPool.length) {
-        setProcessing(false);
-        setError({
-          message: `Only ${customQuestionPool.length} questions are available for this category selection.`,
-        });
-
-        return;
+      const clampedNumOfQuestions = Math.min(
+        numOfQuestions,
+        customQuestionPool.length
+      );
+      if (clampedNumOfQuestions !== numOfQuestions) {
+        setNumOfQuestions(clampedNumOfQuestions);
       }
 
       setTimeout(() => {
         const selectedQuestions = applyQuizOrderSettings(
           customQuestionPool,
-          numOfQuestions,
+          clampedNumOfQuestions,
           effectiveShuffleQuestions,
           effectiveShuffleOptions
         );
@@ -613,7 +624,11 @@ const Main = ({ startQuiz }) => {
                         active={customCategoryMode === 'all'}
                         onClick={() => {
                           setCustomCategoryMode('all');
-                          setNumOfQuestions(getAverageCustomQuestionCount());
+                          if (questionCountPreset === 'max') {
+                            setNumOfQuestions(getCustomQuestionPool(customCategoryValues).length);
+                          } else {
+                            setNumOfQuestions(getAverageCustomQuestionCount());
+                          }
                         }}
                         disabled={processing}
                       />
@@ -626,9 +641,15 @@ const Main = ({ startQuiz }) => {
                             getRandomCategoryQuestionLimit(randomCategoryCount);
 
                           setCustomCategoryMode('random');
-                          setNumOfQuestions(currentNumOfQuestions =>
-                            Math.min(currentNumOfQuestions || 1, questionLimit)
-                          );
+                          if (questionCountPreset === 'max') {
+                            setNumOfQuestions(questionLimit);
+                          } else if (questionCountPreset === 'avg') {
+                            setNumOfQuestions(getAverageCustomQuestionCount());
+                          } else {
+                            setNumOfQuestions(currentNumOfQuestions =>
+                              Math.min(currentNumOfQuestions || 1, questionLimit)
+                            );
+                          }
                         }}
                         disabled={processing}
                       />
@@ -638,14 +659,20 @@ const Main = ({ startQuiz }) => {
                         active={customCategoryMode === 'selected'}
                         onClick={() => {
                           setCustomCategoryMode('selected');
-                          setNumOfQuestions(currentNumOfQuestions =>
-                            selectedCategoryQuestionCount
-                              ? Math.min(
-                                  currentNumOfQuestions || 1,
-                                  selectedCategoryQuestionCount
-                                )
-                              : currentNumOfQuestions
-                          );
+                          if (questionCountPreset === 'max') {
+                            setNumOfQuestions(selectedCategoryQuestionCount);
+                          } else if (questionCountPreset === 'avg') {
+                            setNumOfQuestions(getAverageCustomQuestionCount());
+                          } else {
+                            setNumOfQuestions(currentNumOfQuestions =>
+                              selectedCategoryQuestionCount
+                                ? Math.min(
+                                    currentNumOfQuestions || 1,
+                                    selectedCategoryQuestionCount
+                                  )
+                                : currentNumOfQuestions
+                            );
+                          }
                         }}
                         disabled={processing}
                       />
@@ -671,14 +698,20 @@ const Main = ({ startQuiz }) => {
                           );
 
                           setRandomCategoryCount(nextRandomCategoryCount);
-                          setNumOfQuestions(currentNumOfQuestions =>
-                            questionLimit
-                              ? Math.min(
-                                  currentNumOfQuestions || 1,
-                                  questionLimit
-                                )
-                              : currentNumOfQuestions
-                          );
+                          if (questionCountPreset === 'max') {
+                            setNumOfQuestions(questionLimit || 0);
+                          } else if (questionCountPreset === 'avg') {
+                            setNumOfQuestions(getAverageCustomQuestionCount());
+                          } else {
+                            setNumOfQuestions(currentNumOfQuestions =>
+                              questionLimit
+                                ? Math.min(
+                                    currentNumOfQuestions || 1,
+                                    questionLimit
+                                  )
+                                : currentNumOfQuestions
+                            );
+                          }
                         }}
                         disabled={processing || customCategoryMode !== 'random'}
                       />
@@ -800,11 +833,11 @@ const Main = ({ startQuiz }) => {
                             </div>
                           );
                         })}
-                        <small>
-                          {selectedCustomCategories.length} categories selected
-                          - {selectedCategoryQuestionCount} questions available
-                        </small>
                       </div>
+                      <small>
+                        {selectedCustomCategories.length} categories selected
+                        - {selectedCategoryQuestionCount} questions available
+                      </small>
                     </div>
                 </div>
                 <div style={getSourcePanelStyle(!isCustomQuiz, 105)}>
@@ -820,9 +853,37 @@ const Main = ({ startQuiz }) => {
                     />
                 </div>
                 <br />
-                <p style={categoryPromptStyle}>
-                  How many questions do you want in your quiz?
-                </p>
+                <div style={{ ...categoryPromptStyle, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>How many questions do you want in your quiz?</span>
+                  {isCustomQuiz && (
+                    <Button
+                      type="button"
+                      size="mini"
+                      style={{
+                        flexShrink: 0,
+                        marginLeft: 10,
+                        background: questionCountPreset ? '#767676' : '#E8E8E8',
+                        color: questionCountPreset ? '#fff' : 'rgba(0,0,0,0.35)',
+                        boxShadow: 'none',
+                      }}
+                      onClick={() => {
+                        if (questionCountPreset === null) {
+                          const max = getMaxQuestionsForMode(customCategoryMode);
+                          setQuestionCountPreset('max');
+                          setNumOfQuestions(max);
+                        } else if (questionCountPreset === 'max') {
+                          setQuestionCountPreset('avg');
+                          setNumOfQuestions(getAverageCustomQuestionCount());
+                        } else {
+                          setQuestionCountPreset(null);
+                        }
+                      }}
+                      disabled={processing}
+                    >
+                      {questionCountPreset === 'avg' ? 'Avg' : 'Max'}
+                    </Button>
+                  )}
+                </div>
                 {isCustomQuiz ? (
                   <Input
                     fluid
@@ -832,9 +893,15 @@ const Main = ({ startQuiz }) => {
                     max={customQuestionLimit}
                     placeholder="Enter No. of Questions"
                     value={numOfQuestions}
-                    onChange={(e, { value }) =>
-                      setNumOfQuestions(Number(value))
-                    }
+                    onChange={(e, { value }) => {
+                      setNumOfQuestions(Number(value));
+                      setQuestionCountPreset(null);
+                    }}
+                    onBlur={() => {
+                      if (customQuestionLimit && numOfQuestions > customQuestionLimit) {
+                        setNumOfQuestions(customQuestionLimit);
+                      }
+                    }}
                     disabled={processing}
                   />
                 ) : (
@@ -891,37 +958,52 @@ const Main = ({ startQuiz }) => {
                 />
                 <div style={getCategoryPanelStyle(hasTimer, 95)}>
                   <div style={timerPanelStyle}>
-                    <Dropdown
-                      search
-                      selection
+                    <Input
+                      type="number"
                       name="hours"
-                      placeholder="Select Hours"
-                      header="Select Hours"
-                      options={COUNTDOWN_TIME.hours}
-                      value={countdownTime.hours}
-                      onChange={handleTimeChange}
+                      label="h"
+                      labelPosition="right"
+                      min="0"
+                      max="99"
+                      value={countdownTime.hours / 3600}
+                      onChange={(e, { value }) =>
+                        setCountdownTime({
+                          ...countdownTime,
+                          hours: Number(value) * 3600,
+                        })
+                      }
                       disabled={processing}
                     />
-                    <Dropdown
-                      search
-                      selection
+                    <Input
+                      type="number"
                       name="minutes"
-                      placeholder="Select Minutes"
-                      header="Select Minutes"
-                      options={COUNTDOWN_TIME.minutes}
-                      value={countdownTime.minutes}
-                      onChange={handleTimeChange}
+                      label="m"
+                      labelPosition="right"
+                      min="0"
+                      max="59"
+                      value={countdownTime.minutes / 60}
+                      onChange={(e, { value }) =>
+                        setCountdownTime({
+                          ...countdownTime,
+                          minutes: Number(value) * 60,
+                        })
+                      }
                       disabled={processing}
                     />
-                    <Dropdown
-                      search
-                      selection
+                    <Input
+                      type="number"
                       name="seconds"
-                      placeholder="Select Seconds"
-                      header="Select Seconds"
-                      options={COUNTDOWN_TIME.seconds}
+                      label="s"
+                      labelPosition="right"
+                      min="0"
+                      max="59"
                       value={countdownTime.seconds}
-                      onChange={handleTimeChange}
+                      onChange={(e, { value }) =>
+                        setCountdownTime({
+                          ...countdownTime,
+                          seconds: Number(value),
+                        })
+                      }
                       disabled={processing}
                     />
                   </div>

@@ -34,7 +34,7 @@ const QNA = ({ questionsAndAnswers }) => {
             <Table.HeaderCell collapsing textAlign="center">
               No.
             </Table.HeaderCell>
-            <Table.HeaderCell>Questions</Table.HeaderCell>
+            <Table.HeaderCell textAlign="center">Questions</Table.HeaderCell>
             <Table.HeaderCell collapsing textAlign="center">
               Your Answers
             </Table.HeaderCell>
@@ -58,19 +58,19 @@ const QNA = ({ questionsAndAnswers }) => {
                 positive={isCorrect}
                 negative={!isCorrect}
                 onClick={() => hasOptions && toggleRow(i)}
-                style={{ cursor: hasOptions ? 'pointer' : 'default' }}
+                style={{ cursor: hasOptions ? 'pointer' : 'default', verticalAlign: 'top' }}
               >
                 <Table.Cell collapsing textAlign="center">
+                  {hasOptions && (
+                    <Icon
+                      name={isExpanded ? 'angle down' : 'angle right'}
+                      style={{ marginRight: '0.25em' }}
+                    />
+                  )}
                   {i + 1}
                 </Table.Cell>
                 <Table.Cell>
                   <p style={{ marginBottom: 0 }}>
-                    {hasOptions && (
-                      <Icon
-                        name={isExpanded ? 'angle down' : 'angle right'}
-                        style={{ marginRight: '0.5em' }}
-                      />
-                    )}
                     <strong>{item.question}</strong>
                   </p>
                   {hasOptions && (
@@ -116,7 +116,7 @@ const QNA = ({ questionsAndAnswers }) => {
                 <Table.Cell collapsing textAlign="center">
                   {getAnswerLetter(item.user_answer, item.options)}
                 </Table.Cell>
-                <Table.Cell textAlign="center">
+                <Table.Cell>
                   {getAnswerWithLetter(item.correct_answer, item.options)}
                 </Table.Cell>
                 <Table.Cell collapsing textAlign="center">

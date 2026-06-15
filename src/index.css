@@ -109,8 +109,15 @@ main .ui.teal.buttons .button:focus {
   color: #ede9e6;
 }
 
-main .ui.basic.button {
-  box-shadow: 0 0 0 1px #5c4f4a inset !important;
+main .ui.basic.button.retry-wrong {
+  box-shadow: inset 0 0 0 1px #5c4f4a !important;
+  color: #5c4f4a !important;
+}
+
+main .ui.basic.button.retry-wrong:hover,
+main .ui.basic.button.retry-wrong:focus {
+  background: rgba(92, 79, 74, 0.08);
+  box-shadow: inset 0 0 0 1px #5c4f4a !important;
   color: #5c4f4a !important;
 }
 
