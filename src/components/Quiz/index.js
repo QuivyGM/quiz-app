@@ -22,6 +22,8 @@ import he from 'he';
 import Countdown from '../Countdown';
 import { getLetter } from '../../utils';
 
+const UNANSWERED_ANSWER = 'Not answered';
+
 const PromptTable = ({ table }) => (
   <Table celled compact textAlign="center" unstackable>
     <Table.Header>
@@ -48,6 +50,21 @@ const getQuestionPanelStyle = height => ({
   overflow: 'hidden',
   transition: 'height 260ms ease',
 });
+
+const getQuestionAndAnswer = (questionData, userAnswer = UNANSWERED_ANSWER) => {
+  const decodedUserAnswer = he.decode(userAnswer);
+  const decodedCorrectAnswer = he.decode(questionData.correct_answer);
+
+  return {
+    question: he.decode(questionData.question),
+    user_answer: decodedUserAnswer,
+    correct_answer: decodedCorrectAnswer,
+    options: questionData.options.map(option => he.decode(option)),
+    point: decodedUserAnswer === decodedCorrectAnswer ? 1 : 0,
+    customCategory: questionData.customCategory,
+    promptTable: questionData.promptTable,
+  };
+};
 
 const Quiz = ({ data, countdownTime, endQuiz }) => {
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -95,32 +112,23 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
   const handleNext = useCallback(() => {
     if (!userSlectedAns) return;
 
-    let point = 0;
-    if (userSlectedAns === he.decode(data[questionIndex].correct_answer)) {
-      point = 1;
-    }
-
-    const qna = questionsAndAnswers;
-    qna.push({
-      question: he.decode(data[questionIndex].question),
-      user_answer: userSlectedAns,
-      correct_answer: he.decode(data[questionIndex].correct_answer),
-      options: data[questionIndex].options.map(option => he.decode(option)),
-      point,
-      customCategory: data[questionIndex].customCategory,
-      promptTable: data[questionIndex].promptTable,
-    });
+    const currentAnswer = getQuestionAndAnswer(
+      data[questionIndex],
+      userSlectedAns
+    );
+    const qna = [...questionsAndAnswers, currentAnswer];
+    const nextCorrectAnswers = correctAnswers + currentAnswer.point;
 
     if (questionIndex === data.length - 1) {
       return endQuiz({
         totalQuestions: data.length,
-        correctAnswers: correctAnswers + point,
+        correctAnswers: nextCorrectAnswers,
         timeTaken,
         questionsAndAnswers: qna,
       });
     }
 
-    setCorrectAnswers(correctAnswers + point);
+    setCorrectAnswers(nextCorrectAnswers);
     setQuestionIndex(questionIndex + 1);
     setUserSlectedAns(null);
     setQuestionsAndAnswers(qna);
@@ -202,11 +210,27 @@ const Quiz = ({ data, countdownTime, endQuiz }) => {
   }, [data, handleAnswerSelection, handleNext, questionIndex, userSlectedAns]);
 
   const timeOver = timeTaken => {
+    const timedOutQuestionsAndAnswers = data
+      .slice(questionIndex)
+      .map((question, index) =>
+        getQuestionAndAnswer(
+          question,
+          index === 0 && userSlectedAns ? userSlectedAns : UNANSWERED_ANSWER
+        )
+      );
+    const finalQuestionsAndAnswers = [
+      ...questionsAndAnswers,
+      ...timedOutQuestionsAndAnswers,
+    ];
+
     return endQuiz({
       totalQuestions: data.length,
-      correctAnswers,
+      correctAnswers: finalQuestionsAndAnswers.reduce(
+        (total, answer) => total + answer.point,
+        0
+      ),
       timeTaken,
-      questionsAndAnswers,
+      questionsAndAnswers: finalQuestionsAndAnswers,
     });
   };
 
