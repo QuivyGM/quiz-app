@@ -51,6 +51,17 @@ npm start
 
 And then open http://localhost:3000 to view it in the browser.
 
+#### One-click install & launch (Windows)
+
+- **Install QuizApp.exe** – checks for Node.js (offers to install the LTS via `winget` if missing), installs dependencies, and can create a desktop shortcut.
+- **Launch QuizApp.exe** – starts the app and opens it in your browser (runs setup first if needed; if the app is already running it just opens the browser). Close the window to stop it.
+
+Both exes are thin wrappers around `scripts/install.ps1` and `scripts/launch.ps1`, and must stay in the project folder. To rebuild them after editing `scripts/exe/Wrapper.cs`, run:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
+```
+
 #### Available Scripts
 
 In this project, you can run the following scripts:
