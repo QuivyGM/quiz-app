@@ -1,4 +1,5 @@
-# Rebuilds "Install QuizApp.exe" and "Launch QuizApp.exe" in the project root
+# Rebuilds "Install QuizApp.exe", "Uninstall QuizApp.exe" and "Launch QuizApp.exe"
+# in the project root
 # using the C# compiler that ships with Windows (.NET Framework 4).
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -14,7 +15,9 @@ if (Test-Path $icon) { $common += "/win32icon:$icon" }
 
 & $csc @common '/define:INSTALL' "/out:$(Join-Path $Root 'Install QuizApp.exe')" $src
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $csc @common '/define:UNINSTALL' "/out:$(Join-Path $Root 'Uninstall QuizApp.exe')" $src
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $csc @common "/out:$(Join-Path $Root 'Launch QuizApp.exe')" $src
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Write-Host 'Built: Install QuizApp.exe, Launch QuizApp.exe' -ForegroundColor Green
+Write-Host 'Built: Install QuizApp.exe, Uninstall QuizApp.exe, Launch QuizApp.exe' -ForegroundColor Green

@@ -1,7 +1,9 @@
-// Tiny wrapper that runs scripts\install.ps1 or scripts\launch.ps1 from the
-// folder the exe sits in. Compiled by scripts\build-exe.ps1:
-//   /define:INSTALL -> "Install QuizApp.exe"
-//   (no define)     -> "Launch QuizApp.exe"
+// Tiny wrapper that runs scripts\install.ps1, scripts\uninstall.ps1 or
+// scripts\launch.ps1 from the folder the exe sits in. Compiled by
+// scripts\build-exe.ps1:
+//   /define:INSTALL   -> "Install QuizApp.exe"
+//   /define:UNINSTALL -> "Uninstall QuizApp.exe"
+//   (no define)       -> "Launch QuizApp.exe"
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -14,6 +16,9 @@ class Program
 #if INSTALL
     const string ScriptName = "install.ps1";
     const string Title = "QuizApp Setup";
+#elif UNINSTALL
+    const string ScriptName = "uninstall.ps1";
+    const string Title = "QuizApp Uninstall";
 #else
     const string ScriptName = "launch.ps1";
     const string Title = "QuizApp";
@@ -56,7 +61,7 @@ class Program
             return Pause(1);
         }
 
-#if INSTALL
+#if INSTALL || UNINSTALL
         return Pause(code);
 #else
         return code == 0 ? 0 : Pause(code);

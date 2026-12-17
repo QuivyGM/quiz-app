@@ -55,8 +55,9 @@ And then open http://localhost:3000 to view it in the browser.
 
 - **Install QuizApp.exe** – checks for Node.js (offers to install the LTS via `winget` if missing), installs dependencies, and can create a desktop shortcut.
 - **Launch QuizApp.exe** – starts the app and opens it in your browser (runs setup first if needed; if the app is already running it just opens the browser). Close the window to stop it.
+- **Uninstall QuizApp.exe** – removes the desktop shortcut, `node_modules` and the `build` folder. Your project files and quizzes are kept, and Node.js stays installed. Stop the app first.
 
-Both exes are thin wrappers around `scripts/install.ps1` and `scripts/launch.ps1`, and must stay in the project folder. To rebuild them after editing `scripts/exe/Wrapper.cs`, run:
+The exes are thin wrappers around `scripts/install.ps1`, `scripts/uninstall.ps1` and `scripts/launch.ps1`, and must stay in the project folder. To rebuild them after editing `scripts/exe/Wrapper.cs`, run:
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1

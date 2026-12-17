@@ -1,7 +1,7 @@
 const quizContext = require.context(
   './',
   true,
-  /^\.\/(?!customQuizzes\.js$).+\.js$/
+  /^\.\/(?!customQuizzes\.js$)(?!.*\.test\.js$).+\.js$/
 );
 
 const getQuizKey = path =>
